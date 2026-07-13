@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality:
+    name: Lint, Test & Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      # 54 tests: correctness of every algorithm and data structure, plus the
+      # complexity claims — measured, not asserted from a comment.
+      - name: Test
+        run: npm test
+
+      - name: Build (type-check included)
+        run: npm run build
+
+  docker:
+    name: Docker image
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t algorithms-visualizer:ci .
