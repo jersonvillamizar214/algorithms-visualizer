@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { buildCurves, referenceCurve, type Distribution } from "@/lib/benchmark";
+import { useUi } from "./ui";
+import { T } from "@/lib/i18n";
 
 const SIZES = [50, 100, 200, 300, 400, 500, 600, 800, 1000];
 
@@ -20,6 +22,8 @@ const H = 320;
 const PAD = { top: 16, right: 16, bottom: 34, left: 56 };
 
 export default function ComplexityChart() {
+  const { lang } = useUi();
+  const t = T[lang];
   const [distribution, setDistribution] = useState<Distribution>("random");
   const [hidden, setHidden] = useState<Set<string>>(new Set());
 
@@ -68,17 +72,15 @@ export default function ComplexityChart() {
               onClick={() => setDistribution(d)}
               className={`rounded-md px-3 py-1.5 text-xs transition ${
                 distribution === d
-                  ? "bg-amber-500 font-medium text-slate-950"
-                  : "border border-white/10 text-slate-400 hover:bg-white/5"
+                  ? "bg-accent font-medium text-accent-ink"
+                  : "border border-line text-muted hover:bg-hover"
               }`}
             >
-              {d === "random" ? "Aleatoria" : d === "sorted" ? "Ya ordenada" : "Invertida"}
+              {d === "random" ? t.random : d === "sorted" ? t.sortedIn : t.reversed}
             </button>
           ))}
         </div>
-        <span className="text-xs text-slate-500">
-          Operaciones reales contadas · n de 50 a 1.000
-        </span>
+        <span className="text-xs text-dim">{t.opsCounted}</span>
       </div>
 
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-5 w-full" role="img" aria-label="Operaciones frente al tamaño de entrada">
@@ -90,7 +92,7 @@ export default function ComplexityChart() {
             y1={y(maxOps * t)}
             x2={W - PAD.right}
             y2={y(maxOps * t)}
-            stroke="#1e293b"
+            stroke="var(--border)"
             strokeWidth="1"
           />
         ))}
@@ -100,7 +102,7 @@ export default function ComplexityChart() {
             x={PAD.left - 8}
             y={y(maxOps * t) + 4}
             textAnchor="end"
-            className="fill-slate-600"
+            fill="var(--dim)"
             fontSize="11"
           >
             {maxOps * t >= 1000
@@ -115,7 +117,7 @@ export default function ComplexityChart() {
             <path
               d={line(r.points)}
               fill="none"
-              stroke="#475569"
+              stroke="var(--dim)"
               strokeWidth="1"
               strokeDasharray="4 4"
             />
@@ -123,7 +125,7 @@ export default function ComplexityChart() {
               x={x(SIZES.at(-1)!) - 4}
               y={y(r.points.at(-1)!.operations) - 6}
               textAnchor="end"
-              className="fill-slate-600"
+              fill="var(--dim)"
               fontSize="11"
               fontStyle="italic"
             >
@@ -148,7 +150,7 @@ export default function ComplexityChart() {
               cy={y(curve.points.at(-1)!.operations)}
               r="4"
               fill={COLORS[curve.id]}
-              stroke="#0f172a"
+              stroke="var(--surface)"
               strokeWidth="2"
             />
           </g>
@@ -160,7 +162,7 @@ export default function ComplexityChart() {
           y1={H - PAD.bottom}
           x2={W - PAD.right}
           y2={H - PAD.bottom}
-          stroke="#334155"
+          stroke="var(--border-2)"
           strokeWidth="1"
         />
         {[SIZES[0], 500, SIZES.at(-1)!].map((n) => (
@@ -169,7 +171,7 @@ export default function ComplexityChart() {
             x={x(n)}
             y={H - PAD.bottom + 18}
             textAnchor="middle"
-            className="fill-slate-600"
+            fill="var(--dim)"
             fontSize="11"
           >
             n={n}
@@ -188,17 +190,17 @@ export default function ComplexityChart() {
               onClick={() => toggle(curve.id)}
               className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition ${
                 off
-                  ? "border-white/5 text-slate-600"
-                  : "border-white/10 text-slate-300 hover:bg-white/5"
+                  ? "border-line text-dim"
+                  : "border-line-2 text-muted hover:bg-hover"
               }`}
             >
               <span
                 className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: off ? "#475569" : COLORS[curve.id] }}
+                style={{ backgroundColor: off ? "var(--dim)" : COLORS[curve.id] }}
               />
               {curve.name}
               {!off && (
-                <span className="tabular-nums text-slate-500">
+                <span className="tabular-nums text-dim">
                   {last.operations >= 1000
                     ? `${Math.round(last.operations / 1000)}K`
                     : last.operations}

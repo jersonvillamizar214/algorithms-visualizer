@@ -3,16 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import { ALGORITHMS, getAlgorithm, type Step } from "@/lib/sorting";
 import { makeInput, type Distribution } from "@/lib/benchmark";
+import { useUi } from "./ui";
+import { T } from "@/lib/i18n";
 
-const SPEEDS = [
-  { label: "Lento", stepsPerFrame: 1 },
-  { label: "Normal", stepsPerFrame: 4 },
-  { label: "Rápido", stepsPerFrame: 20 },
-];
-
+const STEPS_PER_FRAME = [1, 4, 20]; // slow · normal · fast
 const INITIAL_SIZE = 40;
 
 export default function SortVisualizer() {
+  const { lang } = useUi();
+  const t = T[lang];
+
   const [algorithmId, setAlgorithmId] = useState("bubble");
   const [size, setSize] = useState(INITIAL_SIZE);
   const [distribution, setDistribution] = useState<Distribution>("random");
@@ -24,14 +24,12 @@ export default function SortVisualizer() {
   const [stats, setStats] = useState({ comparisons: 0, writes: 0 });
   const [running, setRunning] = useState(false);
 
-  // The generator mutates this array in place; the UI renders copies of it.
   const workingRef = useRef<number[]>(makeInput(INITIAL_SIZE, "random"));
   const stepsRef = useRef<Generator<Step> | null>(null);
 
   const algorithm = getAlgorithm(algorithmId);
+  const speeds = [t.slow, t.normal, t.fast];
 
-  // Rebuilds the input. Called from the handlers — never from an effect, so no
-  // cascading renders.
   function reset(nextSize = size, nextDistribution = distribution) {
     setRunning(false);
     const fresh = makeInput(nextSize, nextDistribution);
@@ -43,15 +41,9 @@ export default function SortVisualizer() {
     setStats({ comparisons: 0, writes: 0 });
   }
 
-  // The animation loop lives in an effect keyed on `running`: it pulls a handful
-  // of steps per frame and paints them. The algorithm is untouched — the
-  // visualizer is only a consumer of the steps it already emits.
   useEffect(() => {
     if (!running) return;
-
-    if (!stepsRef.current) {
-      stepsRef.current = algorithm.sorter(workingRef.current);
-    }
+    if (!stepsRef.current) stepsRef.current = algorithm.sorter(workingRef.current);
     const generator = stepsRef.current;
     let frame = 0;
 
@@ -61,7 +53,7 @@ export default function SortVisualizer() {
       let lastActive: [number, number] | null = null;
       const newlySorted: number[] = [];
 
-      for (let i = 0; i < SPEEDS[speed].stepsPerFrame; i++) {
+      for (let i = 0; i < STEPS_PER_FRAME[speed]; i++) {
         const { value: step, done } = generator.next();
         if (done) {
           setArray([...workingRef.current]);
@@ -70,7 +62,6 @@ export default function SortVisualizer() {
           setRunning(false);
           return;
         }
-
         switch (step.type) {
           case "compare":
             comparisons++;
@@ -92,10 +83,7 @@ export default function SortVisualizer() {
 
       setArray([...workingRef.current]);
       setActive(lastActive);
-      setStats((s) => ({
-        comparisons: s.comparisons + comparisons,
-        writes: s.writes + writes,
-      }));
+      setStats((s) => ({ comparisons: s.comparisons + comparisons, writes: s.writes + writes }));
       if (newlySorted.length) {
         setSorted((current) => {
           const next = new Set(current);
@@ -103,7 +91,6 @@ export default function SortVisualizer() {
           return next;
         });
       }
-
       frame = requestAnimationFrame(loop);
     };
 
@@ -112,12 +99,14 @@ export default function SortVisualizer() {
   }, [running, speed, algorithm]);
 
   const max = Math.max(...array, 1);
+  const selectCls =
+    "rounded-lg border border-line bg-bg px-3 py-1.5 text-sm outline-none focus:border-accent disabled:opacity-50";
 
   return (
     <div className="space-y-5">
       {/* Controls */}
-      <div className="flex flex-wrap items-end gap-4 rounded-2xl border border-white/10 bg-slate-900 p-5">
-        <Control label="Algoritmo">
+      <div className="flex flex-wrap items-end gap-4 rounded-2xl border border-line bg-surface p-5">
+        <Control label={t.algorithm}>
           <select
             value={algorithmId}
             onChange={(e) => {
@@ -125,7 +114,7 @@ export default function SortVisualizer() {
               reset();
             }}
             disabled={running}
-            className="rounded-lg border border-white/10 bg-slate-950 px-3 py-1.5 text-sm outline-none focus:border-amber-500 disabled:opacity-50"
+            className={selectCls}
           >
             {ALGORITHMS.map((a) => (
               <option key={a.id} value={a.id}>
@@ -135,7 +124,7 @@ export default function SortVisualizer() {
           </select>
         </Control>
 
-        <Control label="Entrada">
+        <Control label={t.input}>
           <select
             value={distribution}
             onChange={(e) => {
@@ -144,15 +133,15 @@ export default function SortVisualizer() {
               reset(size, next);
             }}
             disabled={running}
-            className="rounded-lg border border-white/10 bg-slate-950 px-3 py-1.5 text-sm outline-none focus:border-amber-500 disabled:opacity-50"
+            className={selectCls}
           >
-            <option value="random">Aleatoria</option>
-            <option value="sorted">Ya ordenada</option>
-            <option value="reversed">Invertida</option>
+            <option value="random">{t.random}</option>
+            <option value="sorted">{t.sortedIn}</option>
+            <option value="reversed">{t.reversed}</option>
           </select>
         </Control>
 
-        <Control label={`Tamaño: ${size}`}>
+        <Control label={`${t.size}: ${size}`}>
           <input
             type="range"
             min={10}
@@ -164,23 +153,23 @@ export default function SortVisualizer() {
               reset(next, distribution);
             }}
             disabled={running}
-            className="w-32 accent-amber-500"
+            className="w-32 accent-[var(--accent)]"
           />
         </Control>
 
-        <Control label="Velocidad">
+        <Control label={t.speed}>
           <div className="flex gap-1">
-            {SPEEDS.map((s, i) => (
+            {speeds.map((label, i) => (
               <button
-                key={s.label}
+                key={label}
                 onClick={() => setSpeed(i)}
                 className={`rounded-md px-2.5 py-1 text-xs transition ${
                   speed === i
-                    ? "bg-amber-500 font-medium text-slate-950"
-                    : "border border-white/10 text-slate-400 hover:bg-white/5"
+                    ? "bg-accent font-medium text-accent-ink"
+                    : "border border-line text-muted hover:bg-hover"
                 }`}
               >
-                {s.label}
+                {label}
               </button>
             ))}
           </div>
@@ -189,21 +178,21 @@ export default function SortVisualizer() {
         <div className="ml-auto flex gap-2">
           <button
             onClick={() => setRunning((r) => !r)}
-            className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-amber-400"
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink transition hover:brightness-110"
           >
-            {running ? "Pausar" : "Ordenar"}
+            {running ? t.pause : t.sort}
           </button>
           <button
             onClick={() => reset()}
-            className="rounded-lg border border-white/15 px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/5"
+            className="rounded-lg border border-line-2 px-4 py-2 text-sm font-medium text-muted transition hover:bg-hover"
           >
-            Reiniciar
+            {t.reset}
           </button>
         </div>
       </div>
 
       {/* Bars */}
-      <div className="rounded-2xl border border-white/10 bg-slate-900 p-5">
+      <div className="rounded-2xl border border-line bg-surface p-5">
         <div className="flex h-64 items-end gap-[2px]">
           {array.map((value, index) => {
             const isActive = active?.includes(index);
@@ -212,7 +201,7 @@ export default function SortVisualizer() {
               <div
                 key={index}
                 className={`flex-1 rounded-t-sm transition-[height] duration-75 ${
-                  isActive ? "bg-rose-400" : isSorted ? "bg-emerald-400" : "bg-sky-500"
+                  isActive ? "bg-rose-500" : isSorted ? "bg-emerald-500" : "bg-accent"
                 }`}
                 style={{ height: `${(value / max) * 100}%` }}
               />
@@ -221,27 +210,27 @@ export default function SortVisualizer() {
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-          <Stat label="Comparaciones" value={stats.comparisons} />
-          <Stat label="Escrituras" value={stats.writes} />
-          <Stat label="Total" value={stats.comparisons + stats.writes} accent />
-          <span className="ml-auto flex gap-3 text-xs text-slate-500">
-            <Legend color="bg-rose-400" text="comparando" />
-            <Legend color="bg-emerald-400" text="ordenado" />
-            <Legend color="bg-sky-500" text="pendiente" />
+          <Stat label={t.comparisons} value={stats.comparisons} locale={t.locale} />
+          <Stat label={t.writes} value={stats.writes} locale={t.locale} />
+          <Stat label={t.total} value={stats.comparisons + stats.writes} locale={t.locale} accent />
+          <span className="ml-auto flex gap-3 text-xs text-dim">
+            <Legend color="bg-rose-500" text={t.comparing} />
+            <Legend color="bg-emerald-500" text={t.sortedLegend} />
+            <Legend color="bg-accent" text={t.pending} />
           </span>
         </div>
       </div>
 
       {/* Complexity of the selected algorithm */}
-      <div className="rounded-2xl border border-white/10 bg-slate-900 p-5">
+      <div className="rounded-2xl border border-line bg-surface p-5">
         <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-          <Complexity label="Mejor" value={algorithm.best} />
-          <Complexity label="Promedio" value={algorithm.average} />
-          <Complexity label="Peor" value={algorithm.worst} />
-          <Complexity label="Memoria" value={algorithm.space} />
-          <Complexity label="Estable" value={algorithm.stable ? "sí" : "no"} />
+          <Complexity label={t.best} value={algorithm.best} />
+          <Complexity label={t.average} value={algorithm.average} />
+          <Complexity label={t.worst} value={algorithm.worst} />
+          <Complexity label={t.memory} value={algorithm.space} />
+          <Complexity label={t.stable} value={algorithm.stable ? t.yes : t.no} />
         </div>
-        <p className="mt-3 text-sm text-slate-400">{algorithm.note}</p>
+        <p className="mt-3 text-sm text-muted">{t.algoNotes[algorithmId]}</p>
       </div>
     </div>
   );
@@ -250,7 +239,7 @@ export default function SortVisualizer() {
 function Control({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs text-slate-500">{label}</span>
+      <span className="mb-1.5 block text-xs text-dim">{label}</span>
       {children}
     </label>
   );
@@ -259,19 +248,19 @@ function Control({ label, children }: { label: string; children: React.ReactNode
 function Stat({
   label,
   value,
+  locale,
   accent,
 }: {
   label: string;
   value: number;
+  locale: string;
   accent?: boolean;
 }) {
   return (
     <span className="flex items-baseline gap-1.5">
-      <span className="text-xs text-slate-500">{label}</span>
-      <span
-        className={`font-semibold tabular-nums ${accent ? "text-amber-400" : "text-slate-200"}`}
-      >
-        {value.toLocaleString("es-CO")}
+      <span className="text-xs text-dim">{label}</span>
+      <span className={`font-semibold tabular-nums ${accent ? "text-accent" : "text-fg"}`}>
+        {value.toLocaleString(locale)}
       </span>
     </span>
   );
@@ -280,8 +269,8 @@ function Stat({
 function Complexity({ label, value }: { label: string; value: string }) {
   return (
     <span className="flex items-baseline gap-1.5">
-      <span className="text-xs text-slate-500">{label}</span>
-      <code className="font-mono text-sm text-amber-400">{value}</code>
+      <span className="text-xs text-dim">{label}</span>
+      <code className="font-mono text-sm text-accent">{value}</code>
     </span>
   );
 }
